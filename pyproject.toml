@@ -1,0 +1,32 @@
+[project]
+name = "brand-ranking"
+version = "0.1.0"
+description = "Ranks a brand's product lines by how many web pages mentioned them recently"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "anthropic>=2.25,<3",
+  "fastapi",
+  "httpx",
+  "psycopg[binary,pool]",
+  "pydantic-settings",
+  "uvicorn",
+]
+
+[dependency-groups]
+dev = ["mypy", "pytest", "pytest-asyncio"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/brand_ranking"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
