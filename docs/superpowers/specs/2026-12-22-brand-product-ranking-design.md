@@ -87,7 +87,7 @@ All tests used Claude Haiku 5.5 through Claude Code, so fees include some overhe
 
 ## Approaches considered
 
-- **Haiku alone (chosen).** Finds the most, one model to run, and costs about $0.13 per 100 new pages. Article text goes to Anthropic.
+- **Haiku alone (chosen).** Finds the most, one model to run, and costs about $0.13 per 100 new pages. Article text goes to OpenRouter, which passes it to a Claude provider.
 - **GLiNER first, Haiku for new names.** Steady on names it finds, but products GLiNER misses never reach Haiku. On 30 pages GLiNER found 77% of what Haiku found, and 70% for Aritzia. It also cost no less than Haiku alone when names were new.
 - **Both on every page.** Pays for Haiku's better answer and then adds nothing to it. Useful as a test only.
 - **GLiNER with rules only.** No fees, but more than half the names were wrong.
@@ -240,9 +240,9 @@ It counts every saved page from the last 90 days, not only pages in today's sear
 
 ## Constraints
 
-- Python 3.12, FastAPI, Pydantic, httpx, psycopg, the Anthropic SDK.
-- Keys in `.env`, which git ignores: `SERPER_API_KEY`, `EXA_API_KEY`, `ANTHROPIC_API_KEY` (to be added), `DATABASE_URL`.
-- The full text of new pages is sent to Anthropic.
+- Python 3.12, FastAPI, Pydantic, httpx, psycopg, the Anthropic SDK pointed at OpenRouter.
+- Keys in `.env`, which git ignores: `SERPER_API_KEY`, `EXA_API_KEY`, `OPENROUTER_API_KEY`, `DATABASE_URL`.
+- The full text of new pages is sent to OpenRouter, which passes it to a Claude provider.
 - Estimated fees for a first search with 100 new pages: Exa $0.17, Haiku $0.13, plus Serper. Repeat searches pay for the queries and new pages only.
 
 ## Checking accuracy
