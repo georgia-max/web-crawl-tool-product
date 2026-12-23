@@ -1,0 +1,123 @@
+{
+  "brand": "Nike",
+  "lines": [
+    {
+      "name": "Zoom Vomero 5",
+      "spellings": [
+        "Vomero 5"
+      ]
+    },
+    {
+      "name": "Air Max Moto 2K",
+      "spellings": []
+    },
+    {
+      "name": "Alphafly 4",
+      "spellings": [
+        "Alphafly 4 SP"
+      ]
+    },
+    {
+      "name": "Alphafly 3",
+      "spellings": []
+    },
+    {
+      "name": "Apex",
+      "spellings": [
+        "Nike Apex"
+      ]
+    },
+    {
+      "name": "Ovolo",
+      "spellings": []
+    },
+    {
+      "name": "Pegasus Plus 2",
+      "spellings": []
+    },
+    {
+      "name": "Pegasus Plus",
+      "spellings": []
+    },
+    {
+      "name": "Pegasus 42",
+      "spellings": []
+    },
+    {
+      "name": "Pegasus Premium",
+      "spellings": []
+    },
+    {
+      "name": "Vomero Premium",
+      "spellings": []
+    },
+    {
+      "name": "Winflo 12",
+      "spellings": [
+        "Winflo 12 Road Running Shoes"
+      ]
+    },
+    {
+      "name": "Vomero Plus",
+      "spellings": [
+        "Vomero Plus SP"
+      ]
+    },
+    {
+      "name": "Swooshfly",
+      "spellings": []
+    },
+    {
+      "name": "Vomero 19",
+      "spellings": []
+    },
+    {
+      "name": "Vaporfly 5",
+      "spellings": []
+    },
+    {
+      "name": "GIRA T-shirt",
+      "spellings": [
+        "GIRA running T-shirts",
+        "GIRA"
+      ]
+    }
+  ],
+  "pages": {
+    "https://www.dealbrainer.com/nike-cyber-monday-sale-up-to-50-off-extra-25-off-w-code-cyber-nike-zoom-vomero-5-womens-shoes-69-73-170-nike-air-max-moto-2k-mens-shoes-60-73-135": [
+      "Zoom Vomero 5",
+      "Air Max Moto 2K"
+    ],
+    "https://tikiureview.com/nike-review-2": [],
+    "https://mattwardmarketing.com/competitive-analysis/nike-competitors": [],
+    "https://www.runningwarehouse.com/reviews/nike-shoe-reviews/nike-alphafly-4.html": [
+      "Alphafly 4",
+      "Alphafly 3",
+      "Apex"
+    ],
+    "https://damnkicks.com/2026/12/13/nike-ovolo-metallic-silver-release-date": [
+      "Ovolo"
+    ],
+    "https://daily.slickdeals.net/stores/nike-promo-code": [],
+    "https://careers.nike.com/en/nike-inc-innovation-underfoot-systems-engineer-graduate-internship/job/R-94431": [],
+    "https://www.youtube.com/watch?v=eSeS9mZW5dM": [
+      "Pegasus Plus 2",
+      "Pegasus Plus",
+      "Pegasus 42",
+      "Pegasus Premium",
+      "Vomero Premium"
+    ],
+    "https://slickdeals.net/f/20522082-nike-women-s-winflo-12-road-running-shoes-orange-pearl-silt-red-rust-pink-desert-berry-62-23-free-shipping": [
+      "Winflo 12"
+    ],
+    "https://fatmarathoner.com/nike-gyakusou-2026-collection": [
+      "Alphafly 4",
+      "Vomero Plus",
+      "Apex",
+      "Swooshfly",
+      "Vomero 19",
+      "Vaporfly 5",
+      "GIRA T-shirt"
+    ]
+  }
+}
