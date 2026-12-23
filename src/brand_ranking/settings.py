@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     database_url: Secret
 
     model: str = "anthropic/claude-haiku-5.5"
-    prompt_version: str = "1"
+    prompt_version: str = "2"
     max_new_pages: int = 100
     window_days: int = 90
     read_concurrency: int = 10
