@@ -34,8 +34,8 @@ async def run_search(deps: Deps, run: Run) -> None:
             warnings = await _search(deps, run)
     except SearchFailed:
         failure = "Serper and Exa both failed"
-    except ModelAccessError:
-        failure = "Anthropic rejected the API key"
+    except ModelAccessError as error:
+        failure = str(error)
     except TimeoutError:
         limit = f"{limit_s / 60:g} minutes" if limit_s >= 60 else f"{limit_s:g} seconds"
         failure = f"The search took longer than {limit}"

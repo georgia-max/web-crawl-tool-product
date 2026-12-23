@@ -156,11 +156,11 @@ async def test_both_providers_down_fails_the_search(search):
     assert (run.status, run.warnings) == ("failed", ["Serper and Exa both failed"])
 
 
-async def test_rejected_key_fails_the_search(search):
+async def test_unusable_anthropic_account_fails_the_search(search):
     world = World(PAGES)
-    world.error = ModelAccessError()
+    world.error = ModelAccessError("The Anthropic account is out of credits")
     run, _ = await search(world)
-    assert (run.status, run.warnings) == ("failed", ["Anthropic rejected the API key"])
+    assert (run.status, run.warnings) == ("failed", ["The Anthropic account is out of credits"])
     world.error = None
     world.calls.clear()
     await search(world)

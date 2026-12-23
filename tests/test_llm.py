@@ -40,9 +40,9 @@ def reply(stop_reason="end_turn", n=1):
     return SimpleNamespace(stop_reason=stop_reason, parsed_output=Answer(n=n))
 
 
-def status_error(kind, code):
+def status_error(kind, code, message="no"):
     response = httpx2.Response(code, request=httpx2.Request("POST", "https://api.anthropic.com"))
-    return kind("no", response=response, body=None)
+    return kind(message, response=response, body=None)
 
 
 async def test_returns_parsed_output():
@@ -65,8 +65,20 @@ async def test_raises_after_second_failure():
     assert len(client.calls) == 2
 
 
-async def test_rejected_key_is_not_retried():
-    client = FakeClient(status_error(anthropic.AuthenticationError, 401))
-    with pytest.raises(ModelAccessError):
+@pytest.mark.parametrize(
+    "error,reason",
+    [
+        (status_error(anthropic.AuthenticationError, 401), "Anthropic rejected the API key"),
+        (status_error(anthropic.PermissionDeniedError, 403), "Anthropic rejected the API key"),
+        (
+            status_error(anthropic.BadRequestError, 400, "Your credit balance is too low"),
+            "The Anthropic account is out of credits",
+        ),
+        (status_error(anthropic.NotFoundError, 404), "Anthropic does not know the model m"),
+    ],
+)
+async def test_errors_that_hit_every_call_are_not_retried(error, reason):
+    client = FakeClient(error)
+    with pytest.raises(ModelAccessError, match=reason):
         await Haiku(client, "m")("s", "u", Answer)
     assert len(client.calls) == 1

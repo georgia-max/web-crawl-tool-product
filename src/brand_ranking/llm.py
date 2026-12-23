@@ -14,7 +14,7 @@ class ModelError(Exception):
 
 
 class ModelAccessError(Exception):
-    """The API key was rejected, so every call would fail."""
+    """Every call would fail, for the reason in the message, which users see."""
 
 
 class Ask(Protocol):
@@ -42,8 +42,14 @@ class Haiku:
                     return message.parsed_output
                 reason = f"stopped with {message.stop_reason}"
             except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as error:
-                raise ModelAccessError from error
+                raise ModelAccessError("Anthropic rejected the API key") from error
+            except anthropic.NotFoundError as error:
+                raise ModelAccessError(
+                    f"Anthropic does not know the model {self._model}"
+                ) from error
             except (anthropic.APIError, ValidationError) as error:
+                if "credit balance" in str(error):  # sent as an ordinary 400
+                    raise ModelAccessError("The Anthropic account is out of credits") from error
                 reason = type(error).__name__
             log.warning("model call failed: %s", reason)
         raise ModelError(reason)
