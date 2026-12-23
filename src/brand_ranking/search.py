@@ -32,6 +32,9 @@ _TEMPLATES = (
     "{b} sale",
     "{b} trends",
 )
+# Serper sends these for most results when a date filter is set. They hide the real
+# address and change on every search, so the same page would be stored again and again.
+_REDIRECT = "https://www.google.com/goto?"
 _AGO = re.compile(r"(\d+) (minute|hour|day|week|month)s? ago")
 _UNIT = {
     "minute": timedelta(minutes=1),
@@ -121,7 +124,7 @@ async def find_pages(
 
     async def ask_provider(
         provider: Provider, call: Callable[[str], Awaitable[list[dict[str, Any]]]]
-    ) -> tuple[list[Hit], int]:
+    ) -> tuple[list[Hit], list[str], bool]:
         limit = asyncio.Semaphore(REQUESTS_AT_ONCE)
 
         async def one(query: str) -> list[Hit] | None:
@@ -138,17 +141,19 @@ async def find_pages(
             ]
 
         answers = await asyncio.gather(*(one(q) for q in queries(brand)))
-        return [h for a in answers if a for h in a], sum(a is None for a in answers)
+        hits = [h for a in answers if a for h in a]
+        usable = [h for h in hits if not h.url.startswith(_REDIRECT)]
+        failed = sum(a is None for a in answers)
+        warnings = []
+        if failed:
+            warnings.append(f"{provider.title()} failed on {failed} of {len(answers)} queries")
+        if hidden := len(hits) - len(usable):
+            warnings.append(f"{provider.title()} hid the address of {hidden} of {len(hits)} results")
+        return usable, warnings, failed == len(answers)
 
-    (serper_hits, serper_failed), (exa_hits, exa_failed) = await asyncio.gather(
-        ask_provider("serper", serper), ask_provider("exa", exa)
+    (serper_hits, serper_warnings, serper_down), (exa_hits, exa_warnings, exa_down) = (
+        await asyncio.gather(ask_provider("serper", serper), ask_provider("exa", exa))
     )
-    total = len(_TEMPLATES)
-    if serper_failed == exa_failed == total:
+    if serper_down and exa_down:
         raise SearchFailed
-    warnings = [
-        f"{name} failed on {failed} of {total} queries"
-        for name, failed in (("Serper", serper_failed), ("Exa", exa_failed))
-        if failed
-    ]
-    return serper_hits + exa_hits, warnings
+    return serper_hits + exa_hits, serper_warnings + exa_warnings

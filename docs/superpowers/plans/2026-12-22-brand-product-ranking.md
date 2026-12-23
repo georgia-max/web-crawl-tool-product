@@ -36,6 +36,7 @@
 | Queries | `{b} review`, `best {b} products`, `new {b} release`, `{b} launch`, `{b} product news`, `{b} most popular`, `{b} vs`, `{b} hands-on`, `{b} sale`, `{b} trends` |
 | Results per query | 10 from each provider. Serper returned 10 even when asked for 20 |
 | Serper dates | `tbs: "cdr:1,cd_min:M/D/YYYY,cd_max:M/D/YYYY"` |
+| Serper redirects | With a date filter, most Serper links are `google.com/goto` redirects that hide the address and change every time. They are dropped, with a warning. Found in live testing on 2026-12-22 |
 | Page dates | Unknown or future dates are saved as null. Pages known to be older than 90 days are not read |
 | URL cleaning | Force https, lower-case the host, drop the fragment, default port, trailing slash and tracking parameters. Keep `www.` and all other parameters |
 | Very long pages | Text is cut at 200,000 characters, to bound the cost of a rare huge page |
@@ -390,7 +391,7 @@ Order: `find_pages`, `save_hits`, `pages_to_read`, fetch missing text, `read_pag
 | Text could not be fetched | `done` | `{n} page(s) could not be fetched` |
 | Haiku failed on a page twice | `done` | `{n} page(s) could not be read` |
 | Matching failed twice | `done` | `New names could not be matched. {n} page(s) will be retried on the next search` |
-| Anthropic key rejected | `failed` | `Anthropic rejected the API key` |
+| Anthropic key rejected, account out of credits, or model unknown | `failed` | The reason, such as `The Anthropic account is out of credits` |
 | Over the time limit | `failed` | `The search took longer than 15 minutes` |
 | Any other error | `failed` | `Unexpected error: {exception class name}`, with the details in the log only |
 

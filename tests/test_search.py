@@ -90,6 +90,18 @@ async def test_hits_have_clean_urls():
     }
 
 
+async def test_google_redirect_links_are_dropped_with_a_warning():
+    # The real address is hidden and the link changes on every search.
+    def handler(request):
+        if request.url.host == SERPER:
+            return serper("https://www.google.com/goto?url=CAES", "https://a.com/1")
+        return exa("https://b.com/y")
+
+    hits, warnings = await find_pages(client(handler), make_settings(), "Nike", NOW)
+    assert {h.url for h in hits} == {"https://a.com/1", "https://b.com/y"}
+    assert warnings == ["Serper hid the address of 10 of 20 results"]
+
+
 async def test_malformed_reply_counts_as_a_failed_query():
     def handler(request):
         if request.url.host == SERPER:
