@@ -6,7 +6,7 @@ Give it a brand name. It returns the brand's product lines, ranked by how many w
 
 You need Python 3.12, [uv](https://docs.astral.sh/uv/), Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development).
 
-1. Copy `.env.example` to `.env` and fill in the keys for Serper, Exa and Anthropic.
+1. Copy `.env.example` to `.env` and fill in the keys for Serper, Exa and OpenRouter.
 2. Start the database: `supabase db start`. It listens on port 55322.
 3. Start the API: `uv run uvicorn --factory brand_ranking.api:create_app --port 8000`
 
@@ -29,7 +29,11 @@ Ask for the result until `status` is `done` or `failed`:
 curl 'localhost:8000/searches/1?order=most'
 ```
 
-`order=least` puts the least mentioned first. `rank` always counts from the most mentioned. `warnings` lists anything that was skipped, such as pages that could not be read.
+```json
+{"id": 1, "brand": "Nike", "status": "done", "warnings": [], "products": ["Pegasus 42", "Air Jordan 5"]}
+```
+
+`products` holds product line names, most mentioned first. `order=least` puts the least mentioned first. `warnings` lists anything that was skipped, such as pages that could not be read.
 
 Searching a brand again crawls again, but only reads pages it has not read before.
 

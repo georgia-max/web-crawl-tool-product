@@ -9,6 +9,9 @@ from brand_ranking.names import name_key, on_page, signature, words
     ("13-inch MacBook Air", "MacBook Air", "Apple"),
     ("iPhone 17 256GB", "Apple iPhone 17", "Apple"),
     ("The Effortless Pants™", "Effortless Pant", "Aritzia"),
+    ("iPhone SE (2022)", "iPhone SE", "Apple"),
+    ("Super Puff (Black)", "Super Puff", "Aritzia"),
+    ("iPhone 17 (256GB)", "iPhone 17", "Apple"),
     ("New Balance 990v6", "990v6", "New Balance"),
     ("Lancôme Génifique", "Genifique", "Lancome"),
 ])
@@ -21,6 +24,9 @@ def test_same_key(a, b, brand):
     ("iPhone 17", "iPhone 17 Pro", "Apple"),
     ("Galaxy S24+", "Galaxy S24", "Samsung"),
     ("Pegasus", "Pegasus 42", "Nike"),
+    ("Phone (2)", "Phone (3)", "Nothing"),
+    ("AirPods Pro (2nd generation)", "AirPods Pro (3rd generation)", "Apple"),
+    ("Vomero (Plus)", "Vomero", "Nike"),
 ])
 def test_different_signature(a, b, brand):
     assert signature(a, brand) != signature(b, brand)

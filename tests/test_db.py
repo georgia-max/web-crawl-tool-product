@@ -57,7 +57,7 @@ async def test_same_brand_shares_one_running_search(store):
 async def test_done_pages_are_skipped_for_that_brand_only(store):
     run, [page] = await crawl(store, "Nike", hit("https://a.com"))
     assert page.content is None
-    await store.save_page(page.document_id, Page("T", "Zegama\x00 text", None))
+    await store.save_page(page.document_id, Page("T", "Zegama text", None))
     await save(store, run, done=[(page.document_id, [])])
 
     assert (await crawl(store, "Nike", hit("https://a.com")))[1] == []
@@ -79,56 +79,54 @@ async def test_failed_pages_come_after_new_pages(store):
     assert [p.url for p in pages] == ["https://new.com/9", "https://new.com/10"]
 
 
-async def test_ranking_counts_pages_once(store):
-    run, _ = await crawl(
-        store,
-        "Nike",
-        hit("https://a.com", days_ago=1),
-        hit("https://copy1.com", days_ago=2),
-        hit("https://copy2.com", days_ago=3),
-        hit("https://old.com", days_ago=200),
-    )
-    all_pages = await store.pages_to_read(run, NOW - timedelta(days=365), 100)
-    ids = {p.url: p.document_id for p in all_pages}
-    for url, text in {
-        "https://a.com": "one",
-        "https://copy1.com": "same  text",
-        "https://copy2.com": "same\ntext",
-        "https://old.com": "old",
-    }.items():
-        await store.save_page(ids[url], Page(None, text, None))
-    af1 = Line(None, "Air Force 1")
-    await save(
-        store,
-        run,
-        done=[
-            (ids["https://a.com"], [(item("AF1", "CW2288-111"), af1), (item("Air Force 1"), af1)]),
-            (ids["https://copy1.com"], [(item("AF1"), af1)]),
-            (ids["https://copy2.com"], [(item("AF1"), af1)]),
-            (ids["https://old.com"], [(item("AF1"), af1)]),
-        ],
-    )
-    [ranked] = await store.ranking(run.brand_id, 90, "most")
-    assert (ranked.rank, ranked.product_line, ranked.pages) == (1, "Air Force 1", 2)
-    assert ranked.style_codes == ["CW2288-111"]
-    assert ranked.sources == ["https://a.com", "https://copy1.com", "https://copy2.com"]
+async def test_ranking_counts_each_page_and_copy_once(store):
+    # Each line below would come first by name, or if its pages were counted wrongly.
+    run, pages = await crawl(store, "Nike", *(hit(f"https://a.com/{i}", i) for i in range(1, 6)))
+    texts = ["one", "two", "same  text", "same\ntext", "same text"]
+    for page, text in zip(pages, texts, strict=True):
+        await store.save_page(page.document_id, Page(None, text, None))
+    af1, vomero = Line(None, "Air Force 1"), Line(None, "Vomero 18")
+    copied = Line(None, "Cortez")
+    items = [
+        [(item("AF1"), af1), (item("Air Force 1"), af1), (item("Vomero 18"), vomero)],
+        [(item("Vomero 18"), vomero)],
+        [(item("Cortez"), copied)],
+        [(item("Cortez"), copied)],
+        [(item("Cortez"), copied)],
+    ]
+    await save(store, run, done=[(p.document_id, i) for p, i in zip(pages, items, strict=True)])
+    assert await store.ranking(run.brand_id, 90, "most") == ["Vomero 18", "Air Force 1", "Cortez"]
 
 
-async def test_ranking_order_least_reverses_but_keeps_rank(store):
-    run, pages = await crawl(store, "Nike", *(hit(f"https://a.com/{i}", i) for i in (1, 2, 3)))
-    names = ["Zegama", "Vomero 18", "Pegasus 42"]
+async def test_ranking_leaves_out_pages_older_than_the_window(store):
+    run, _ = await crawl(store, "Nike", hit("https://old.com", days_ago=120))
+    [page] = await store.pages_to_read(run, NOW - timedelta(days=365), 1)
+    done = [(page.document_id, [(item("Zegama"), Line(None, "Zegama"))])]
+    await save(store, run, done=done)
+    assert await store.ranking(run.brand_id, 90, "most") == []
+    assert await store.ranking(run.brand_id, 180, "most") == ["Zegama"]
+
+
+async def test_ranking_order_and_ties(store):
+    run, pages = await crawl(store, "Nike", hit("https://a.com/1", 1), hit("https://a.com/2", 2))
+    names = ["Zegama", "Vomero 18", "Cortez"]
     done = [
-        (p.document_id, [(item(n), Line(None, n)) for n in names[: 3 - i]])
-        for i, p in enumerate(pages)
+        (pages[0].document_id, [(item(n), Line(None, n)) for n in names]),
+        (pages[1].document_id, [(item("Zegama"), Line(None, "Zegama"))]),
     ]
     await save(store, run, done=done)
-    most = await store.ranking(run.brand_id, 90, "most")
-    assert [(r.rank, r.product_line, r.pages) for r in most] == [
-        (1, "Zegama", 3),
-        (2, "Vomero 18", 2),
-        (3, "Pegasus 42", 1),
-    ]
-    assert await store.ranking(run.brand_id, 90, "least") == most[::-1]
+    assert await store.ranking(run.brand_id, 90, "most") == ["Zegama", "Cortez", "Vomero 18"]
+    assert await store.ranking(run.brand_id, 90, "least") == ["Cortez", "Vomero 18", "Zegama"]
+
+
+async def test_style_codes_are_saved(store, pool):
+    run, [page] = await crawl(store, "Nike", hit("https://a.com"))
+    af1 = Line(None, "Air Force 1")
+    items = [(item("AF1", "CW2288-111"), af1), (item("Air Force 1", "CW2288-111"), af1)]
+    await save(store, run, done=[(page.document_id, items)])
+    async with pool.connection() as db:
+        codes = await (await db.execute("select style_code from line_style_codes")).fetchall()
+    assert codes == [("CW2288-111",)]
 
 
 async def test_new_line_is_a_known_name_next_time(store):

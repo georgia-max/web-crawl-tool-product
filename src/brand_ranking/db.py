@@ -37,43 +37,23 @@ class PageLines:
     items: list[tuple[Item, Line]]
 
 
-@dataclass(frozen=True)
-class Ranked:
-    rank: int
-    product_line: str
-    pages: int
-    style_codes: list[str]
-    sources: list[str]
-
-
 _RUN = """
 select r.id, r.brand_id, b.name as brand, r.status, r.warnings
 from crawl_runs r join brands b on b.id = r.brand_id
 """
 
 _RANKING = """
-select row_number() over (order by pages desc, name) as rank,
-       name as product_line, pages, style_codes, sources
-from (
-  select l.name,
-         count(distinct coalesce(d.content_hash, d.url)) as pages,
-         array(select s.style_code from line_style_codes s
-               where s.line_id = l.id order by 1) as style_codes,
-         array_agg(d.url order by d.effective_at desc) as sources
-  from product_lines l
-  join mentions  m on m.line_id = l.id
-  join documents d on d.id = m.document_id
-  where l.brand_id = %s
-    and d.effective_at >= now() - make_interval(days => %s)
-  group by l.id
-) counted
-order by rank
+select l.name
+from product_lines l
+join mentions  m on m.line_id = l.id
+join documents d on d.id = m.document_id
+where l.brand_id = %s
+  and d.effective_at >= now() - make_interval(days => %s)
+group by l.id
+order by count(distinct coalesce(d.content_hash, d.url)) {direction}, l.name
 """
-
-
-def _storable(text: str | None) -> str | None:
-    """Postgres text cannot hold the NUL character."""
-    return text.replace("\x00", "") if text else None
+_MOST = _RANKING.format(direction="desc")
+_LEAST = _RANKING.format(direction="asc")
 
 
 class Store:
@@ -138,7 +118,7 @@ class Store:
                 " title = coalesce(documents.title, excluded.title),"
                 " published_at = coalesce(documents.published_at, excluded.published_at)",
                 [
-                    (h.url, _storable(h.title), h.published_at)
+                    (h.url, h.title, h.published_at)
                     for h in sorted(hits, key=lambda h: h.url)
                 ],
             )
@@ -171,16 +151,18 @@ class Store:
             )
             return await cursor.fetchall()
 
-    async def save_page(self, document_id: int, page: Page) -> None:
-        text = _storable(page.text) or ""
-        digest = hashlib.sha256(" ".join(text.split()).encode()).hexdigest()
+    async def save_page(self, document_id: int, page: Page) -> datetime | None:
+        """Returns the page's date. A date saved earlier is kept."""
+        digest = hashlib.sha256(" ".join(page.text.split()).encode()).hexdigest()
         async with self._pool.connection() as db:
-            await db.execute(
+            cursor = await db.execute(
                 "update documents set content = %s, content_hash = %s,"
                 " title = coalesce(title, %s), published_at = coalesce(published_at, %s)"
-                " where id = %s",
-                (text, digest, _storable(page.title), page.published_at, document_id),
+                " where id = %s returning published_at",
+                (page.text, digest, page.title, page.published_at, document_id),
             )
+            row = await cursor.fetchone()
+        return row[0] if row else None
 
     async def known_names(self, brand_id: int) -> dict[str, Line]:
         async with self._pool.connection() as db:
@@ -257,10 +239,9 @@ class Store:
 
     async def ranking(
         self, brand_id: int, window_days: int, order: Literal["most", "least"]
-    ) -> list[Ranked]:
-        """Rank always counts from the most mentioned. "least" reverses the list."""
+    ) -> list[str]:
+        """Product line names in rank order."""
         async with self._pool.connection() as db:
-            cursor = db.cursor(row_factory=class_row(Ranked))
-            await cursor.execute(_RANKING, (brand_id, window_days))
-            rows = await cursor.fetchall()
-        return rows if order == "most" else rows[::-1]
+            query = _MOST if order == "most" else _LEAST
+            cursor = await db.execute(query, (brand_id, window_days))
+            return [name for (name,) in await cursor.fetchall()]

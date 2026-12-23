@@ -81,22 +81,15 @@ async def test_get_returns_ranked_list(api, world):
     world.go.set()
     search_id = (await api.post("/searches", json={"brand": "Nike"})).json()["id"]
     reply = await finished(api, search_id)
-    pegasus = {"rank": 1, "product_line": "Pegasus 42", "pages": 2, "style_codes": []}
-    zegama = {"rank": 2, "product_line": "Zegama", "pages": 1, "style_codes": []}
-    for product in reply["products"]:
-        product["sources"].sort()
     assert reply == {
         "id": search_id,
         "brand": "Nike",
         "status": "done",
         "warnings": [],
-        "products": [
-            pegasus | {"sources": ["https://a.com/1", "https://b.com/2"]},
-            zegama | {"sources": ["https://a.com/1"]},
-        ],
+        "products": ["Pegasus 42", "Zegama"],
     }
     least = (await api.get(f"/searches/{search_id}?order=least")).json()
-    assert [p["rank"] for p in least["products"]] == [2, 1]
+    assert least["products"] == ["Zegama", "Pegasus 42"]
 
 
 @pytest.mark.parametrize("brand", ["", "   ", "x" * 101, "Ni\x00ke", None])

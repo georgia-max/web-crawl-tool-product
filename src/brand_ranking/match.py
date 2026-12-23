@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel
 
 from brand_ranking.llm import Ask
-from brand_ranking.names import name_key, signature
+from brand_ranking.names import name_key, signature, words
 
 # After changing this prompt, raise Settings.prompt_version and rerun the accuracy check.
 PROMPT = """\
@@ -37,11 +37,12 @@ def _name_ids(names: dict[str, str]) -> dict[str, str]:
     return {f"N{i}": key for i, key in enumerate(sorted(names))}
 
 
-def _new_line_name(proposed: str, spellings: list[str], brand: str) -> str:
-    known_words = {w for s in spellings for w in name_key(s, brand).split()}
+def _new_line_name(proposed: str, spellings: list[str], brand: str, taken: set[str]) -> str:
+    """The model's name if every word of it was on a page and no other line has it."""
+    seen = {w for text in (brand, *spellings) for w in words(text)}
     key = name_key(proposed, brand)
     same = signature(proposed, brand) == signature(spellings[0], brand)
-    if key and same and known_words.issuperset(key.split()):
+    if key and key not in taken and same and seen.issuperset(words(proposed)):
         return proposed
     return min(spellings, key=lambda s: (len(name_key(s, brand).split()) < 2, len(s), s))
 
@@ -77,7 +78,7 @@ def apply_rules(
             if old:
                 line = min(old, key=lambda x: x.id or 0)
             else:
-                name = _new_line_name(proposed, [names[k] for k in keys], brand)
+                name = _new_line_name(proposed, [names[k] for k in keys], brand, set(by_key))
                 line = Line(None, name)
                 line = by_key.setdefault(name_key(name, brand), line)
             result.update(dict.fromkeys(keys, line))

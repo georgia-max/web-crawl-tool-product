@@ -14,9 +14,11 @@ _DESCRIPTORS = [
     re.compile(p, re.IGNORECASE)
     for p in (
         r"""\s(['"])[^'"]+\1\s*$""",  # quoted colourway at the end
-        r"[(\[][^)\]]*[)\]]",
         r"""\b\d+(?:\.\d+)?(?:"|[\s-]?inch(?:es)?\b)""",
         r"\b\d+\s?[GT]B\b",
+        # Brackets, unless they hold a version word or a number that is not a year.
+        r"[(\[](?![^)\]]*\b(?:" + "|".join(sorted(VERSION_WORDS)) + r")\b)"
+        r"(?:[^)\]\d]|\b(?:19|20)\d\d\b)*[)\]]",
         r"'\d\d\b(?!s)",  # '07
         r"^\s*202\d\b|\b202\d\s*$",
         r"\b(?:wo)?men'?s\b",

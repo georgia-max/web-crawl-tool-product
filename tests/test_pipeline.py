@@ -2,10 +2,11 @@ import asyncio
 from collections import Counter, defaultdict
 
 import httpx
+import psycopg
 import pytest
 from helpers import body, client, make_settings
 
-from brand_ranking import http
+from brand_ranking import http, pipeline
 from brand_ranking.db import Store
 from brand_ranking.extract import RawItem, ReadOutput
 from brand_ranking.llm import ModelAccessError, ModelError
@@ -79,8 +80,15 @@ def search(pool):
         assert started
         deps = Deps(store, client(world.web), world.ask, make_settings(**settings))
         await run_search(deps, run)
+        async with pool.connection() as db:
+            counts = await (
+                await db.execute(
+                    "select l.name, count(*) from mentions m join product_lines l on l.id = m.line_id"
+                    " group by l.name"
+                )
+            ).fetchall()
         ranking = await store.ranking(run.brand_id, 90, "most")
-        return await store.get_run(run.id), [(r.product_line, r.pages) for r in ranking]
+        return await store.get_run(run.id), [(name, dict(counts)[name]) for name in ranking]
 
     return go
 
@@ -156,11 +164,11 @@ async def test_both_providers_down_fails_the_search(search):
     assert (run.status, run.warnings) == ("failed", ["Serper and Exa both failed"])
 
 
-async def test_unusable_anthropic_account_fails_the_search(search):
+async def test_unusable_openrouter_account_fails_the_search(search):
     world = World(PAGES)
-    world.error = ModelAccessError("The Anthropic account is out of credits")
+    world.error = ModelAccessError("The OpenRouter account is out of credits")
     run, _ = await search(world)
-    assert (run.status, run.warnings) == ("failed", ["The Anthropic account is out of credits"])
+    assert (run.status, run.warnings) == ("failed", ["The OpenRouter account is out of credits"])
     world.error = None
     world.calls.clear()
     await search(world)
@@ -185,3 +193,35 @@ async def test_unexpected_error_does_not_leak_details(search):
     world.error = RuntimeError("secret")
     run, _ = await search(world)
     assert (run.status, run.warnings) == ("failed", ["Unexpected error: RuntimeError"])
+
+
+async def test_short_database_outage_does_not_leave_the_search_running(search, monkeypatch):
+    monkeypatch.setattr(pipeline, "FINISH_WAITS_S", (0, 0))
+    real, failures = Store.finish_run, [psycopg.OperationalError(), psycopg.OperationalError()]
+
+    async def flaky(*args):
+        if failures:
+            raise failures.pop()
+        await real(*args)
+
+    monkeypatch.setattr(Store, "finish_run", flaky)
+    run, _ = await search(World(PAGES))
+    assert run.status == "done"
+
+
+async def test_the_first_known_date_decides_whether_a_page_is_read(search):
+    # Serper says recent and Exa says old: every step must use the same date.
+    world = World({B: PAGES[B]})
+    plain = world.web
+
+    def web(request):
+        reply = plain(request).json()
+        for result in reply.get("organic", []):
+            result["date"] = "2 days ago"
+        for result in reply.get("results", []):
+            result["publishedDate"] = "2020-01-01"
+        return httpx.Response(200, json=reply)
+
+    world.web = web
+    _, ranking = await search(world)
+    assert ranking == [("Pegasus 42", 1)]

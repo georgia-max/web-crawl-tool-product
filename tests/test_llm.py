@@ -5,7 +5,7 @@ import httpx2
 import pytest
 from pydantic import BaseModel
 
-from brand_ranking.llm import Haiku, ModelAccessError, ModelError
+from brand_ranking.llm import Haiku, ModelAccessError, ModelError, openrouter_client
 
 
 class Answer(BaseModel):
@@ -41,14 +41,31 @@ def reply(stop_reason="end_turn", n=1):
 
 
 def status_error(kind, code, message="no"):
-    response = httpx2.Response(code, request=httpx2.Request("POST", "https://api.anthropic.com"))
+    response = httpx2.Response(code, request=httpx2.Request("POST", "https://openrouter.ai/api"))
     return kind(message, response=response, body=None)
+
+
+async def test_client_sends_only_the_openrouter_key(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "anthropic-key")
+    sent = []
+
+    def answer(request):
+        sent.append(request)
+        return httpx2.Response(401, json={})
+
+    transport = httpx2.MockTransport(answer)
+    async with openrouter_client("o", httpx2.AsyncClient(transport=transport)) as client:
+        with pytest.raises(ModelAccessError):
+            await Haiku(client, "m")("s", "u", Answer)
+    assert str(sent[0].url) == "https://openrouter.ai/api/v1/messages"
+    assert sent[0].headers["authorization"] == "Bearer o"
+    assert not sent[0].headers.get("x-api-key")
 
 
 async def test_returns_parsed_output():
     client = FakeClient(reply(n=5))
-    assert await Haiku(client, "claude-haiku-5-5")("sys", "hello", Answer) == Answer(n=5)
-    assert client.calls[0]["model"] == "claude-haiku-5-5"
+    assert await Haiku(client, "anthropic/claude-haiku-5.5")("sys", "hello", Answer) == Answer(n=5)
+    assert client.calls[0]["model"] == "anthropic/claude-haiku-5.5"
     assert client.calls[0]["messages"] == [{"role": "user", "content": "hello"}]
 
 
@@ -68,13 +85,13 @@ async def test_raises_after_second_failure():
 @pytest.mark.parametrize(
     "error,reason",
     [
-        (status_error(anthropic.AuthenticationError, 401), "Anthropic rejected the API key"),
-        (status_error(anthropic.PermissionDeniedError, 403), "Anthropic rejected the API key"),
+        (status_error(anthropic.AuthenticationError, 401), "OpenRouter rejected the API key"),
+        (status_error(anthropic.PermissionDeniedError, 403), "OpenRouter refused access"),
         (
-            status_error(anthropic.BadRequestError, 400, "Your credit balance is too low"),
-            "The Anthropic account is out of credits",
+            status_error(anthropic.APIStatusError, 402),
+            "The OpenRouter account is out of credits",
         ),
-        (status_error(anthropic.NotFoundError, 404), "Anthropic does not know the model m"),
+        (status_error(anthropic.NotFoundError, 404), "OpenRouter does not know the model m"),
     ],
 )
 async def test_errors_that_hit_every_call_are_not_retried(error, reason):

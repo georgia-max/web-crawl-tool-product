@@ -7,14 +7,18 @@ Secret = Annotated[SecretStr, Field(min_length=1)]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        hide_input_in_errors=True,  # errors would otherwise show the other keys
+    )
 
     serper_api_key: Secret
     exa_api_key: Secret
-    anthropic_api_key: Secret
+    openrouter_api_key: Secret
     database_url: Secret
 
-    model: str = "claude-haiku-5-5"
+    model: str = "anthropic/claude-haiku-5.5"
     prompt_version: str = "1"
     max_new_pages: int = 100
     window_days: int = 90

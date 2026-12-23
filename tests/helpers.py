@@ -12,7 +12,7 @@ def make_settings(**changes):
     values = {
         "serper_api_key": "s",
         "exa_api_key": "e",
-        "anthropic_api_key": "a",
+        "openrouter_api_key": "o",
         "database_url": "unused",
     }
     return Settings(_env_file=None, **(values | changes))

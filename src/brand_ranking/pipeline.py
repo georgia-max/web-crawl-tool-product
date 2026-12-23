@@ -4,6 +4,7 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 import httpx
 
@@ -16,6 +17,8 @@ from brand_ranking.search import SearchFailed, find_pages
 from brand_ranking.settings import Settings
 
 log = logging.getLogger(__name__)
+
+FINISH_WAITS_S = (1, 5, 15, 30)
 
 
 @dataclass(frozen=True)
@@ -43,9 +46,22 @@ async def run_search(deps: Deps, run: Run) -> None:
         log.exception("search %d failed", run.id)
         failure = f"Unexpected error: {type(error).__name__}"
     else:
-        await deps.store.finish_run(run.id, "done", warnings)
+        await _finish(deps.store, run, "done", warnings)
         return
-    await deps.store.finish_run(run.id, "failed", [failure])
+    await _finish(deps.store, run, "failed", [failure])
+
+
+async def _finish(
+    store: Store, run: Run, status: Literal["done", "failed"], warnings: list[str]
+) -> None:
+    """Outlasts a short database outage. After a long one, a restart marks the run failed."""
+    for wait in FINISH_WAITS_S:
+        try:
+            return await store.finish_run(run.id, status, warnings)
+        except Exception:
+            log.exception("could not finish search %d, trying again in %ss", run.id, wait)
+            await asyncio.sleep(wait)
+    await store.finish_run(run.id, status, warnings)
 
 
 async def _search(deps: Deps, run: Run) -> list[str]:
@@ -105,8 +121,8 @@ async def _texts(
         if page is None:
             unfetched.append(p.document_id)
             continue
-        await deps.store.save_page(p.document_id, page)
-        if page.published_at is None or page.published_at >= since:
+        published_at = await deps.store.save_page(p.document_id, page)
+        if published_at is None or published_at >= since:
             texts[p.document_id] = page.text
     return texts, unfetched
 

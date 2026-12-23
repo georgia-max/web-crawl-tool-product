@@ -1,10 +1,24 @@
 import asyncio
+import re
 from typing import Any
 
 import httpx
 
 RETRY_WAIT_S = 1.0
 TIMEOUT_S = 30.0
+
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")  # NUL and broken Unicode
+
+
+def _clean(value: Any) -> Any:
+    """Web pages can hold characters that Postgres and Anthropic do not accept."""
+    if isinstance(value, str):
+        return _UNSTORABLE.sub("", value)
+    if isinstance(value, list):
+        return [_clean(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _clean(v) for k, v in value.items()}
+    return value
 
 
 async def post_json(
@@ -19,7 +33,7 @@ async def post_json(
                 data = response.json()
                 if not isinstance(data, dict):
                     raise ValueError("reply is not a JSON object")
-                return data
+                return {k: _clean(v) for k, v in data.items()}
         except httpx.TransportError:
             if last_try:
                 raise

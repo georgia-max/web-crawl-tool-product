@@ -3,14 +3,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-import anthropic
 import httpx
 from fastapi import FastAPI, HTTPException, Path
 from psycopg_pool import AsyncConnectionPool
 from pydantic import AfterValidator, BaseModel, StringConstraints
 
-from brand_ranking.db import Ranked, Store
-from brand_ranking.llm import Haiku
+from brand_ranking.db import Store
+from brand_ranking.llm import Haiku, openrouter_client
 from brand_ranking.pipeline import Deps, run_search
 from brand_ranking.settings import Settings
 
@@ -42,7 +41,7 @@ class SearchResult(BaseModel):
     brand: str
     status: str
     warnings: list[str]
-    products: list[Ranked]
+    products: list[str]  # product line names in rank order
 
 
 @asynccontextmanager
@@ -51,7 +50,7 @@ async def _live_deps() -> AsyncIterator[Deps]:
     async with (
         AsyncConnectionPool(settings.database_url.get_secret_value(), open=False) as pool,
         httpx.AsyncClient() as http,
-        anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key.get_secret_value()) as claude,
+        openrouter_client(settings.openrouter_api_key.get_secret_value()) as claude,
     ):
         yield Deps(Store(pool), http, Haiku(claude, settings.model), settings)
 

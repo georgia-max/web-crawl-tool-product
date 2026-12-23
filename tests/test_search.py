@@ -112,6 +112,12 @@ async def test_malformed_reply_counts_as_a_failed_query():
     assert warnings == ["Exa failed on 10 of 10 queries"]
 
 
+async def test_characters_that_cannot_be_stored_are_removed():
+    reply = httpx.Response(200, text='{"a": [{"text": "Pega\\ud800sus\\u0000 42 \\ud83d\\udc5f"}]}')
+    got = await http.post_json(client(lambda r: reply), "https://x.com", {}, {})
+    assert got == {"a": [{"text": "Pegasus 42 \U0001f45f"}]}
+
+
 async def test_retries_once_on_429():
     replies = [httpx.Response(429), httpx.Response(200, json={"ok": True})]
     got = await http.post_json(client(lambda r: replies.pop(0)), "https://x.com", {}, {})

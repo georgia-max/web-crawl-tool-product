@@ -36,10 +36,20 @@ def test_invented_group_name_is_not_used():
     assert set(got.values()) == {Line(None, "Zegama Hike")}
 
 
-def test_two_groups_with_one_name_share_a_line():
-    zegama = Line(4, "Zegama")
-    got = rules([("Zegama", ["Zegama Low"])], ["Zegama Low"], [zegama])
-    assert got == {"Zegama Low": zegama}
+def test_extra_text_in_a_group_name_is_not_used():
+    got = rules([("Zegama (see evil.example)", ["Zegama"])], ["Zegama"])
+    assert got == {"Zegama": Line(None, "Zegama")}
+
+
+def test_separate_groups_stay_separate_when_named_alike():
+    names = ["Effortless Pant", "Effortless Short"]
+    got = rules([("Effortless", [n]) for n in names], names)
+    assert len(set(got.values())) == 2
+
+
+def test_name_kept_apart_from_an_existing_line_stays_apart():
+    got = rules([("Zegama", ["Zegama Hike"])], ["Zegama Hike"], [Line(4, "Zegama")])
+    assert got == {"Zegama Hike": Line(None, "Zegama Hike")}
 
 
 async def test_no_names_makes_no_call():
